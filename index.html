@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Échecs</title>
+<meta name="description" content="Jeu d'échecs jouable contre l'ordinateur avec cinq niveaux de difficulté, en ligne contre un autre joueur grâce à un lien, et avec un tutoriel pour apprendre les règles.">
+<style>
+:root{--bg:#1f1d1a;--panel:#2b2824;--text:#f3ede4;--muted:#a9a196;--light:#eeddb8;--dark:#b58863;--accent:#c9a24a;--btn:#4a4238}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 16px;border-bottom:1px solid #000}
+h1{margin:0;font-family:Georgia,serif;font-size:21px;letter-spacing:.5px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:transparent;color:var(--muted);border:1px solid #4a4238;border-radius:999px;padding:7px 14px;cursor:pointer;font-size:14px}
+nav button.on{background:var(--accent);color:#1b1712;border-color:var(--accent);font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.tab{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+.hidden{display:none!important}
+.boardWrap{width:min(92vw,560px)}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:1/1;border:6px solid #3a342d;border-radius:4px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:default;min-width:0;min-height:0;overflow:hidden}
+.board.clickable .sq{cursor:pointer}
+.lt{background:var(--light)}
+.dk{background:var(--dark)}
+.sq::before{content:'';position:absolute;inset:0;pointer-events:none}
+.sq.last::before{background:rgba(205,210,106,.45)}
+.sq.sel::before{background:rgba(246,246,105,.7)}
+.sq.chk{background:radial-gradient(circle,rgba(230,40,40,.95) 0%,rgba(230,40,40,0) 75%)}
+.sq.hint{box-shadow:inset 0 0 0 4px rgba(90,200,120,.8)}
+.sq.tgt::after{content:'';position:absolute;inset:0;background:rgba(30,150,60,.28);pointer-events:none}
+.sq.cap::after{content:'';position:absolute;inset:4%;border:5px solid rgba(0,0,0,.25);border-radius:50%;pointer-events:none}
+.pc{position:relative;z-index:1;font-size:clamp(26px,8.5vw,54px);line-height:1}
+.wp{color:#fff;text-shadow:0 0 2px #000,1px 1px 0 #000}
+.bp{color:#111;text-shadow:0 0 1px #fff}
+.lbl{position:absolute;font-size:11px;font-weight:700;z-index:2;pointer-events:none;opacity:.85}
+.lbl.rk{top:2px;left:4px}
+.lbl.fl{bottom:1px;right:4px}
+.lt .lbl{color:var(--dark)}
+.dk .lbl{color:var(--light)}
+.panel{flex:1 1 280px;max-width:380px;background:var(--panel);border-radius:12px;padding:14px}
+.status{font-weight:600;font-size:16px;min-height:24px;margin:2px 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.btn{background:var(--btn);color:var(--text);border:0;border-radius:8px;padding:9px 12px;cursor:pointer;font-size:14px}
+.btn:hover{filter:brightness(1.15)}
+.btn.primary{background:var(--accent);color:#1b1712;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+input[type=text],select{background:#1a1815;color:var(--text);border:1px solid #4a4238;border-radius:8px;padding:8px;font-size:14px;min-width:0}
+input[type=range]{width:100%}
+label{font-size:14px}
+.moves{font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.7;background:#1a1815;border-radius:8px;padding:10px;max-height:170px;overflow:auto;color:var(--muted)}
+.sep{border:0;border-top:1px solid #4a4238;margin:16px 0 12px}
+.history{margin-top:8px}
+.history summary{cursor:pointer;color:var(--muted);font-size:14px;padding:4px 0;user-select:none}
+.msg{font-size:13px;color:var(--accent);min-height:18px;margin-top:6px}
+.small{font-size:12px;color:var(--muted)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
+.modal>div{background:var(--panel);padding:18px;border-radius:12px;text-align:center;display:flex;flex-direction:column;gap:8px;min-width:240px}
+.lesson{flex:1 1 320px;max-width:560px;background:var(--panel);border-radius:12px;padding:18px;line-height:1.6}
+.lesson h2{margin:0 0 8px;font-family:Georgia,serif;font-size:20px}
+.lesson p{margin:8px 0}
+.lesson ul{padding-left:20px}
+.mini{width:240px;aspect-ratio:1/1;border:3px solid #3a342d;border-radius:4px;display:grid;grid-template-columns:repeat(8,1fr);overflow:hidden;margin:10px auto}
+.mini .pc{font-size:22px}
+.pieceBtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.pieceBtns .btn{font-size:22px;padding:4px 10px}
+.pieceInfo{min-height:48px;font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>♞ Échecs</h1>
+  <nav>
+    <button data-tab="ia" class="on">Contre l’ordinateur</button>
+    <button data-tab="online">En ligne</button>
+    <button data-tab="learn">Apprendre</button>
+  </nav>
+</header>
+<main>
+  <!-- IA -->
+  <section class="tab" id="tab-ia">
+    <div class="boardWrap"><div id="board" class="board"></div></div>
+    <div class="panel">
+      <div id="status" class="status"></div>
+      <div class="row">
+        <label>Vous jouez :
+          <select id="colorSel"><option value="w">les Blancs</option><option value="b">les Noirs</option></select>
+        </label>
+      </div>
+      <div class="row" style="display:block">
+        <label>Difficulté : <b id="lvLabel"></b></label>
+        <input type="range" id="lvl" min="1" max="5" value="3" step="1">
+        <div class="small" style="display:flex;justify-content:space-between"><span>Facile</span><span>Expert</span></div>
+      </div>
+      <div class="row"><label><input type="checkbox" id="hints"> Aide : montrer les pièces jouables</label></div>
+      <div class="row">
+        <button class="btn primary" id="newIA">Nouvelle partie</button>
+        <button class="btn" id="undo">Annuler</button>
+        <button class="btn" id="flip">Retourner</button>
+      </div>
+      <details class="history">
+        <summary>Historique des coups</summary>
+        <div id="moves" class="moves"></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- En ligne -->
+  <section class="tab hidden" id="tab-online">
+    <div class="boardWrap"><div id="onBoard" class="board"></div></div>
+    <div class="panel">
+      <div id="onNames" class="small" style="font-size:14px;color:var(--text);margin-bottom:6px"></div>
+      <div id="onStatus" class="status"></div>
+      <div class="row"><label>Votre nom : <input type="text" id="myName" value="Joueur" style="width:150px"></label></div>
+      <div class="row"><button class="btn primary" id="createBtn">Créer une partie</button></div>
+      <div class="row">
+        <input type="text" id="joinCode" placeholder="Code ou lien de la partie" style="flex:1 1 160px">
+        <button class="btn" id="joinBtn">Rejoindre</button>
+      </div>
+      <div class="row">
+        <input type="text" id="link" readonly placeholder="Le lien à envoyer apparaîtra ici" style="flex:1 1 160px">
+        <button class="btn" id="copyBtn">Copier</button>
+      </div>
+      <p class="small">Envoyez le lien à votre adversaire. Les deux joueurs doivent avoir accès à la page.</p>
+      <hr class="sep">
+      <div id="undoBox"></div>
+      <div class="row"><button class="btn" id="undoReq">Demander l’annulation du dernier coup</button></div>
+      <div class="row"><button class="btn" id="restartReq">Proposer de recommencer la partie</button></div>
+      <div id="onMsg" class="msg"></div>
+      <details class="history">
+        <summary>Historique des coups</summary>
+        <div id="onMoves" class="moves"></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- Apprendre -->
+  <section class="tab hidden" id="tab-learn">
+    <div class="lesson">
+      <h2 id="lessonTitle"></h2>
+      <div id="lessonBody"></div>
+      <div id="demo" class="hidden">
+        <div class="pieceBtns" id="pieceBtns"></div>
+        <div class="mini board" id="mini"></div>
+        <div class="pieceInfo" id="pieceInfo">Choisissez une pièce.</div>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-top:14px">
+        <button class="btn" id="prevL">‹ Précédent</button>
+        <button class="btn" id="nextL">Suivant ›</button>
+      </div>
+      <div class="row"><button class="btn primary" id="practice" style="width:100%">Pratiquer contre l’ordinateur (niveau Débutant, avec aide)</button></div>
+    </div>
+  </section>
+</main>
+
+<div id="promo" class="modal hidden">
+  <div id="promoBox"></div>
+</div>
+
+<!-- Firebase (Firestore) : utilisé pour le mode en ligne -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+
+<script>
+const $ = id => document.getElementById(id);
+const FILES = 'abcdefgh';
+const GLYPH = {wK:'♔',wQ:'♕',wR:'♖',wB:'♗',wN:'♘',wP:'♙',bK:'♚',bQ:'♛',bR:'♜',bB:'♝',bN:'♞',bP:'♟'};
+const NAME = {Q:'Dame',R:'Tour',B:'Fou',N:'Cavalier'};
+const VAL = {P:100,N:320,B:330,R:500,Q:900,K:0};
+const KN = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+const KG = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const DIAG = [[-1,-1],[-1,1],[1,-1],[1,1]], ORTH = [[-1,0],[1,0],[0,-1],[0,1]];
+const CORNER = {0:'bQ',7:'bK',56:'wQ',63:'wK'};
+const LEVELS = [
+  {name:'Débutant',     depth:1, noise:250, random:0.4},
+  {name:'Facile',       depth:1, noise:120, random:0},
+  {name:'Intermédiaire',depth:2, noise:40,  random:0},
+  {name:'Avancé',       depth:3, noise:0,   random:0},
+  {name:'Expert',       depth:4, noise:0,   random:0}
+];
+const PIECE_INFO = {
+  P:'Pion (1 point) : avance d’une case tout droit, ou deux cases à son premier coup. Il capture en diagonale.',
+  N:'Cavalier (3 points) : se déplace en L (deux cases puis une). C’est la seule pièce qui saute par-dessus les autres.',
+  B:'Fou (3 points) : se déplace en diagonale, sur autant de cases libres qu’il veut.',
+  R:'Tour (5 points) : se déplace en ligne droite, horizontalement ou verticalement.',
+  Q:'Dame (9 points) : la plus puissante, elle combine les mouvements de la tour et du fou.',
+  K:'Roi (sans valeur, mais précieux) : une case dans toutes les directions. Il ne peut jamais se mettre en prise.'
+};
+
+// ---------- Moteur d’échecs ----------
+const sqName = s => FILES[s % 8] + (8 - (s >> 3));
+const sqOf = n => (8 - Number(n[1])) * 8 + FILES.indexOf(n[0]);
+const rc = s => [s >> 3, s & 7];
+const idx = (r, c) => r * 8 + c;
+const inB = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+const opp = c => c === 'w' ? 'b' : 'w';
+
+function startState() {
+  const back = ['R','N','B','Q','K','B','N','R'];
+  const b = Array(64).fill('');
+  for (let c = 0; c < 8; c++) {
+    b[c] = 'b' + back[c]; b[8 + c] = 'bP';
+    b[48 + c] = 'wP'; b[56 + c] = 'w' + back[c];
+  }
+  return {board:b, turn:'w', cast:{wK:true,wQ:true,bK:true,bQ:true}, ep:-1, half:0, full:1, last:null};
+}
+
+function attacked(b, s, by) {
+  const [r, c] = rc(s);
+  const pr = r + (by === 'w' ? 1 : -1);
+  for (const dc of [-1, 1]) if (inB(pr, c + dc) && b[idx(pr, c + dc)] === by + 'P') return true;
+  for (const [dr, dc] of KN) { const rr = r + dr, cc = c + dc; if (inB(rr, cc) && b[idx(rr, cc)] === by + 'N') return true; }
+  for (const [dr, dc] of KG) { const rr = r + dr, cc = c + dc; if (inB(rr, cc) && b[idx(rr, cc)] === by + 'K') return true; }
+  for (const [dirs, pcs] of [[DIAG, [by+'B', by+'Q']], [ORTH, [by+'R', by+'Q']]]) {
+    for (const [dr, dc] of dirs) {
+      let rr = r + dr, cc = c + dc;
+      while (inB(rr, cc)) {
+        const p = b[idx(rr, cc)];
+        if (p) { if (pcs.includes(p)) return true; break; }
+        rr += dr; cc += dc;
+      }
+    }
+  }
+  return false;
+}
+
+function inCheck(b, col) { const k = b.indexOf(col + 'K'); return k >= 0 && attacked(b, k, opp(col)); }
+
+function pseudo(st) {
+  const b = st.board, col = st.turn, out = [];
+  for (let s = 0; s < 64; s++) {
+    const p = b[s];
+    if (!p || p[0] !== col) continue;
+    const t = p[1], [r, c] = rc(s);
+    const add = (to, extra) => out.push(Object.assign({from:s, to}, extra || {}));
+    if (t === 'P') {
+      const dr = col === 'w' ? -1 : 1, start = col === 'w' ? 6 : 1, promoR = col === 'w' ? 0 : 7;
+      const r1 = r + dr;
+      if (inB(r1, c) && !b[idx(r1, c)]) {
+        if (r1 === promoR) { for (const q of 'QRBN') add(idx(r1, c), {promo:q}); }
+        else {
+          add(idx(r1, c));
+          const r2 = r + 2 * dr;
+          if (r === start && !b[idx(r2, c)]) add(idx(r2, c));
+        }
+      }
+      for (const dc of [-1, 1]) {
+        const cc = c + dc;
+        if (!inB(r1, cc)) continue;
+        const to = idx(r1, cc), tp = b[to];
+        if (tp && tp[0] !== col) {
+          if (r1 === promoR) { for (const q of 'QRBN') add(to, {promo:q}); } else add(to);
+        } else if (to === st.ep) add(to, {ep:true});
+      }
+    } else if (t === 'N' || t === 'K') {
+      for (const [dr, dc] of (t === 'N' ? KN : KG)) {
+        const rr = r + dr, cc = c + dc;
+        if (!inB(rr, cc)) continue;
+        const to = idx(rr, cc);
+        if (!b[to] || b[to][0] !== col) add(to);
+      }
+      if (t === 'K') {
+        const home = col === 'w' ? 60 : 4, o = opp(col);
+        if (s === home && !attacked(b, s, o)) {
+          if (st.cast[col+'K'] && !b[home+1] && !b[home+2] && b[home+3] === col+'R'
+              && !attacked(b, home+1, o) && !attacked(b, home+2, o)) add(home+2, {castle:true});
+          if (st.cast[col+'Q'] && !b[home-1] && !b[home-2] && !b[home-3] && b[home-4] === col+'R'
+              && !attacked(b, home-1, o) && !attacked(b, home-2, o)) add(home-2, {castle:true});
+        }
+      }
+    } else {
+      const dirs = t === 'B' ? DIAG : t === 'R' ? ORTH : [...DIAG, ...ORTH];
+      for (const [dr, dc] of dirs) {
+        let rr = r + dr, cc = c + dc;
+        while (inB(rr, cc)) {
+          const to = idx(rr, cc), tp = b[to];
+          if (!tp) add(to);
+          else { if (tp[0] !== col) add(to); break; }
+          rr += dr; cc += dc;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function apply(st, m) {
+  const b = st.board.slice(), p = b[m.from], col = p[0], t = p[1];
+  const cap = b[m.to];
+  const [fr] = rc(m.from), [tr, tc] = rc(m.to);
+  b[m.from] = '';
+  b[m.to] = m.promo ? col + m.promo : p;
+  if (m.ep) b[m.to + (col === 'w' ? 8 : -8)] = '';
+  if (m.castle) {
+    if (tc === 6) { b[m.from + 1] = b[m.from + 3]; b[m.from + 3] = ''; }
+    else { b[m.from - 1] = b[m.from - 4]; b[m.from - 4] = ''; }
+  }
+  const cast = Object.assign({}, st.cast);
+  if (t === 'K') { cast[col+'K'] = false; cast[col+'Q'] = false; }
+  for (const sq of [m.from, m.to]) if (CORNER[sq]) cast[CORNER[sq]] = false;
+  const ep = (t === 'P' && Math.abs(tr - fr) === 2) ? (m.from + m.to) / 2 : -1;
+  const half = (t === 'P' || cap || m.ep) ? 0 : st.half + 1;
+  return {board:b, turn:opp(col), cast, ep, half, full:st.full + (col === 'b' ? 1 : 0), last:[m.from, m.to]};
+}
+
+function legalMoves(st) {
+  return pseudo(st).filter(m => !inCheck(apply(st, m).board, st.turn));
+}
+
+function gameStatus(st) {
+  const moves = legalMoves(st), chk = inCheck(st.board, st.turn);
+  if (!moves.length) return chk
+    ? {over:true, msg:'Échec et mat — ' + (st.turn === 'w' ? 'les Noirs' : 'les Blancs') + ' gagnent'}
+    : {over:true, msg:'Pat — partie nulle'};
+  if (st.half >= 100) return {over:true, msg:'Partie nulle (règle des 50 coups)'};
+  return {over:false, msg:(st.turn === 'w' ? 'Trait aux Blancs' : 'Trait aux Noirs') + (chk ? ' — Échec !' : '')};
+}
+
+function replay(hist) {
+  let st = startState();
+  for (const h of hist) {
+    const m = legalMoves(st).find(x => x.from === h.from && x.to === h.to && (x.promo || null) === (h.promo || null));
+    if (!m) break;
+    st = apply(st, m);
+  }
+  return st;
+}
+
+// ---------- Intelligence artificielle ----------
+function evaluate(b) {
+  let s = 0;
+  for (let i = 0; i < 64; i++) {
+    const p = b[i];
+    if (!p) continue;
+    const [r, c] = rc(i), t = p[1], w = p[0] === 'w';
+    let v = VAL[t];
+    const cen = 3.5 - (Math.abs(r - 3.5) + Math.abs(c - 3.5)) / 2;
+    if (t === 'P') v += (w ? 6 - r : r - 1) * 8 + ((c > 1 && c < 6) ? 6 : 0);
+    else if (t === 'N') v += cen * 10;
+    else if (t === 'B') v += cen * 6;
+    s += w ? v : -v;
+  }
+  return s;
+}
+const sideEval = (b, turn) => evaluate(b) * (turn === 'w' ? 1 : -1);
+const victim = (st, m) => st.board[m.to] ? VAL[st.board[m.to][1]] : (m.ep ? 100 : 0);
+
+function orderMoves(st, ms) {
+  return ms.map(m => [victim(st, m) * 10 - VAL[st.board[m.from][1]] / 10 + (m.promo ? 800 : 0), m])
+           .sort((a, b) => b[0] - a[0]).map(x => x[1]);
+}
+
+function quies(st, a, b) {
+  const stand = sideEval(st.board, st.turn);
+  if (stand >= b) return stand;
+  if (a < stand) a = stand;
+  const caps = orderMoves(st, legalMoves(st).filter(m => st.board[m.to] || m.ep));
+  for (const m of caps) {
+    const v = -quies(apply(st, m), -b, -a);
+    if (v >= b) return v;
+    if (v > a) a = v;
+  }
+  return a;
+}
+
+function search(st, d, a, b, ply) {
+  const ms = orderMoves(st, legalMoves(st));
+  if (!ms.length) return inCheck(st.board, st.turn) ? -100000 + ply : 0;
+  if (d === 0) return quies(st, a, b);
+  let best = -Infinity;
+  for (const m of ms) {
+    const v = -search(apply(st, m), d - 1, -b, -a, ply + 1);
+    if (v > best) best = v;
+    if (v > a) a = v;
+    if (a >= b) break;
+  }
+  return best;
+}
+
+function bestMove(st, depth, noise) {
+  const ms = orderMoves(st, legalMoves(st));
+  let best = ms[0], bv = -Infinity;
+  for (const m of ms) {
+    let v = -search(apply(st, m), depth - 1, -Infinity, Infinity, 1);
+    if (noise) v += Math.random() * noise;
+    if (v > bv) { bv = v; best = m; }
+  }
+  return best;
+}
+
+function pickAI(st, lv) {
+  const legal = legalMoves(st);
+  if (Math.random() < lv.random) return legal[Math.floor(Math.random() * legal.length)];
+  return bestMove(st, lv.depth, lv.noise);
+}
+
+// ---------- Dessin ----------
+function drawBoard(el, board, o) {
+  el.innerHTML = '';
+  for (let v = 0; v < 64; v++) {
+    const s = o.flip ? 63 - v : v, [r, c] = rc(s);
+    const d = document.createElement('div');
+    d.className = 'sq ' + ((r + c) % 2 ? 'dk' : 'lt');
+    const add = (cond, cls) => { if (cond) d.classList.add(cls); };
+    add(o.last && o.last.includes(s), 'last');
+    add(o.sel === s, 'sel');
+    add(o.targets && o.targets.includes(s), board[s] ? 'cap' : 'tgt');
+    add(o.check === s, 'chk');
+    add(o.hint && o.hint.includes(s), 'hint');
+    if (!o.noLabels) {
+      if (v % 8 === 0) { const l = document.createElement('span'); l.className = 'lbl rk'; l.textContent = 8 - r; d.appendChild(l); }
+      if (v >> 3 === 7) { const l = document.createElement('span'); l.className = 'lbl fl'; l.textContent = FILES[c]; d.appendChild(l); }
+    }
+    if (board[s]) {
+      const g = document.createElement('span');
+      g.className = 'pc ' + (board[s][0] === 'w' ? 'wp' : 'bp');
+      g.textContent = GLYPH[board[s]];
+      d.appendChild(g);
+    }
+    if (o.onClick) d.onclick = () => o.onClick(s);
+    el.appendChild(d);
+  }
+  el.classList.toggle('clickable', !!o.onClick);
+}
+
+function movesText(h) {
+  return h.map((m, i) => (i % 2 === 0 ? (i / 2 + 1) + '. ' : '') + sqName(m.from) + '-' + sqName(m.to) + (m.promo ? '=' + m.promo : '')).join('  ');
+}
+
+function askPromo(cands, color, cb) {
+  const box = $('promoBox');
+  box.innerHTML = '<p>Promouvoir le pion en :</p>';
+  for (const m of cands) {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = GLYPH[color + m.promo] + ' ' + NAME[m.promo];
+    b.onclick = () => { $('promo').classList.add('hidden'); cb(m); };
+    box.appendChild(b);
+  }
+  const c = document.createElement('button');
+  c.className = 'btn'; c.textContent = 'Annuler';
+  c.onclick = () => $('promo').classList.add('hidden');
+  box.appendChild(c);
+  $('promo').classList.remove('hidden');
+}
+
+// ---------- Partie contre l’IA ----------
+const G = {tab:'ia', level:3, color:'w', hist:[], sel:null, targets:[], hints:false, flip:false, gen:0, thinking:false};
+
+function updLvl() { $('lvLabel').textContent = LEVELS[G.level - 1].name + ' (' + G.level + '/5)'; }
+
+function renderIA() {
+  const st = replay(G.hist), gs = gameStatus(st);
+  const mine = st.turn === G.color && !gs.over && !G.thinking;
+  let hint = [];
+  if (G.hints && mine && G.sel === null) {
+    for (const m of legalMoves(st)) if (!hint.includes(m.from)) hint.push(m.from);
+  }
+  drawBoard($('board'), st.board, {
+    flip: G.flip, sel: G.sel, targets: G.sel !== null ? G.targets : [], last: st.last,
+    check: inCheck(st.board, st.turn) ? st.board.indexOf(st.turn + 'K') : null,
+    hint, onClick: mine ? onIASquare : null
+  });
+  $('status').textContent = G.thinking ? 'L’ordinateur réfléchit…' : gs.msg;
+  $('moves').textContent = movesText(G.hist) || 'Aucun coup joué pour l’instant.';
+  updLvl();
+}
+
+function onIASquare(s) {
+  const st = replay(G.hist);
+  const legal = legalMoves(st);
+  if (G.sel !== null && G.targets.includes(s)) {
+    const c = legal.filter(m => m.from === G.sel && m.to === s);
+    if (c.length > 1) return askPromo(c, st.turn, playIA);
+    return playIA(c[0]);
+  }
+  if (st.board[s] && st.board[s][0] === st.turn) {
+    G.sel = s; G.targets = legal.filter(m => m.from === s).map(m => m.to);
+  } else { G.sel = null; G.targets = []; }
+  renderIA();
+}
+
+function playIA(m) {
+  G.hist.push({from:m.from, to:m.to, promo:m.promo || null});
+  G.sel = null; G.targets = [];
+  renderIA();
+  maybeAI();
+}
+
+function maybeAI() {
+  if (G.tab !== 'ia') return;
+  const st = replay(G.hist), gs = gameStatus(st);
+  if (gs.over || st.turn === G.color) { G.thinking = false; renderIA(); return; }
+  G.thinking = true;
+  const gen = G.gen;
+  renderIA();
+  setTimeout(() => {
+    if (gen !== G.gen) return;
+    const m = pickAI(st, LEVELS[G.level - 1]);
+    G.hist.push({from:m.from, to:m.to, promo:m.promo || null});
+    G.thinking = false;
+    renderIA();
+    maybeAI();
+  }, 80);
+}
+
+function newGame() {
+  G.hist = []; G.sel = null; G.targets = []; G.gen++; G.thinking = false;
+  G.flip = G.color === 'b';
+  renderIA(); maybeAI();
+}
+
+function undo() {
+  if (!G.hist.length) return;
+  G.hist.pop();
+  while (G.hist.length && replay(G.hist).turn !== G.color) G.hist.pop();
+  G.gen++; G.thinking = false; G.sel = null; G.targets = [];
+  renderIA(); maybeAI();
+}
+
+// ---------- Partie en ligne (Firestore) ----------
+const O = {name:'Joueur', id:null, ref:null, tok:null, data:null, myColor:null, sel:null, targets:[], unsub:null, db:undefined, toks:{}};
+
+// Renvoie la base Firestore si Firebase est configuré, sinon null.
+async function ensureDB() {
+  if (O.db !== undefined) return O.db;
+  O.db = null;
+  try {
+    if (typeof firebase !== 'undefined' && typeof firebaseConfig !== 'undefined' && firebaseConfig.apiKey) {
+      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+      O.db = firebase.firestore();
+    }
+  } catch (e) { O.db = null; }
+  return O.db;
+}
+
+function tokFor(id) {
+  if (O.toks[id]) return O.toks[id];
+  const k = 'echecs-' + id;
+  let t = null;
+  try { t = localStorage.getItem(k); } catch (e) {}
+  if (!t) {
+    t = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    try { localStorage.setItem(k, t); } catch (e) {}
+  }
+  O.toks[id] = t;
+  return t;
+}
+
+const NO_DB = 'Le mode en ligne n’est pas disponible : Firebase n’est pas configuré (fichier firebase-config.js).';
+
+function msgOn(t) { $('onMsg').textContent = t; }
+
+async function createRoom() {
+  const db = await ensureDB();
+  if (!db) return msgOn(NO_DB);
+  const id = Math.random().toString(36).slice(2, 8);
+  O.name = $('myName').value.trim() || 'Joueur';
+  O.tok = tokFor(id);
+  try {
+    await db.collection('games').doc(id).set({seats:{w:{tok:O.tok, name:O.name}, b:null}, hist:[], created:Date.now(), updated:Date.now()});
+  } catch (e) { return msgOn('Impossible de créer la partie : ' + e.message); }
+  location.hash = 'p-' + id;
+  openRoom(id);
+}
+
+async function openRoom(id) {
+  const db = await ensureDB();
+  if (!db) return msgOn(NO_DB);
+  if (typeof O.unsub === 'function') O.unsub();
+  O.name = $('myName').value.trim() || 'Joueur';
+  O.id = id; O.tok = tokFor(id); O.data = null; O.sel = null; O.targets = [];
+  O.ref = db.collection('games').doc(id);
+  if (location.hash.slice(1) !== 'p-' + id) location.hash = 'p-' + id;
+  msgOn('Connexion à la partie…');
+  O.unsub = O.ref.onSnapshot(snap => {
+    if (!snap.exists) return msgOn('Partie introuvable. Vérifiez le code ou le lien.');
+    const d = snap.data();
+    O.data = d;
+    const fresh = !(snap.metadata && snap.metadata.fromCache);
+    if (fresh && !d.seats.b && d.seats.w.tok !== O.tok) {
+      O.ref.set(Object.assign({}, d, {seats:{w:d.seats.w, b:{tok:O.tok, name:O.name}}, updated:Date.now()}))
+        .catch(e => msgOn('Impossible de rejoindre la partie : ' + e.message));
+      return;
+    }
+    msgOn('');
+    renderOnline();
+  }, e => msgOn('Erreur de connexion : ' + e.message));
+}
+
+function renderOnline() {
+  const d = O.data;
+  if (!d) return;
+  O.myColor = d.seats.w.tok === O.tok ? 'w' : (d.seats.b && d.seats.b.tok === O.tok ? 'b' : null);
+  const st = replay(d.hist), gs = gameStatus(st);
+  const canPlay = O.myColor && st.turn === O.myColor && !gs.over;
+  drawBoard($('onBoard'), st.board, {
+    flip: O.myColor === 'b', sel: O.sel, targets: O.sel !== null ? O.targets : [], last: st.last,
+    check: inCheck(st.board, st.turn) ? st.board.indexOf(st.turn + 'K') : null,
+    onClick: canPlay ? onlineSquare : null
+  });
+  $('onNames').textContent = '⚪ ' + d.seats.w.name + '   contre   ⚫ ' + (d.seats.b ? d.seats.b.name : 'en attente d’un adversaire…');
+  $('onStatus').textContent = !d.seats.b ? 'Partagez le lien pour inviter un adversaire.'
+    : (O.myColor ? gs.msg : 'Vous regardez la partie.');
+  $('onMoves').textContent = movesText(d.hist) || 'Aucun coup joué pour l’instant.';
+  // Demande d’annulation du dernier coup (valable seulement si aucun coup n’a suivi)
+  const pending = d.undo && d.undo.n === d.hist.length ? d.undo : null;
+  const lastMover = d.hist.length % 2 === 1 ? 'w' : 'b';
+  $('undoReq').disabled = !(O.myColor && d.hist.length > 0 && lastMover === O.myColor && !pending && !gs.over);
+  const box = $('undoBox');
+  box.innerHTML = '';
+  if (pending) {
+    const p = document.createElement('div');
+    p.className = 'row';
+    if (!O.myColor) {
+      p.textContent = 'Demande d’annulation en cours.';
+    } else if (pending.by !== O.myColor) {
+      p.textContent = 'Votre adversaire demande d’annuler le dernier coup. ';
+      const ok = document.createElement('button');
+      ok.className = 'btn primary'; ok.textContent = 'Accepter'; ok.onclick = acceptUndo;
+      const no = document.createElement('button');
+      no.className = 'btn'; no.textContent = 'Refuser'; no.onclick = cancelUndo;
+      p.append(ok, no);
+    } else {
+      p.textContent = 'Demande envoyée, en attente de votre adversaire. ';
+      const c = document.createElement('button');
+      c.className = 'btn'; c.textContent = 'Retirer la demande'; c.onclick = cancelUndo;
+      p.appendChild(c);
+    }
+    box.appendChild(p);
+  }
+  // Proposition de recommencer la partie (valable seulement tant que la partie n’a pas changé)
+  const rpend = d.restart && d.restart.n === d.hist.length ? d.restart : null;
+  $('restartReq').disabled = !(O.myColor && d.hist.length > 0 && !rpend);
+  if (rpend) {
+    const p = document.createElement('div');
+    p.className = 'row';
+    if (!O.myColor) {
+      p.textContent = 'Proposition de recommencer en cours.';
+    } else if (rpend.by !== O.myColor) {
+      p.textContent = 'Votre adversaire propose de recommencer la partie. ';
+      const ok = document.createElement('button');
+      ok.className = 'btn primary'; ok.textContent = 'Accepter'; ok.onclick = acceptRestart;
+      const no = document.createElement('button');
+      no.className = 'btn'; no.textContent = 'Refuser'; no.onclick = () => setField({restart:null});
+      p.append(ok, no);
+    } else {
+      p.textContent = 'Proposition envoyée, en attente de votre adversaire. ';
+      const c = document.createElement('button');
+      c.className = 'btn'; c.textContent = 'Retirer la proposition';
+      c.onclick = () => setField({restart:null});
+      p.appendChild(c);
+    }
+    box.appendChild(p);
+  }
+  $('link').value = location.href.split('#')[0] + '#p-' + O.id;
+}
+
+async function requestUndo() {
+  const d = O.data;
+  if (!d) return;
+  try { await O.ref.set(Object.assign({}, d, {undo:{by:O.myColor, n:d.hist.length}, updated:Date.now()})); }
+  catch (e) { msgOn('Demande impossible : ' + e.message); }
+}
+
+async function cancelUndo() {
+  const d = O.data;
+  if (!d) return;
+  try { await O.ref.set(Object.assign({}, d, {undo:null, updated:Date.now()})); }
+  catch (e) { msgOn('Action impossible : ' + e.message); }
+}
+
+async function acceptUndo() {
+  const d = O.data;
+  if (!d || !d.undo || d.undo.n !== d.hist.length || !d.hist.length) return;
+  O.sel = null; O.targets = [];
+  try { await O.ref.set(Object.assign({}, d, {hist:d.hist.slice(0, -1), undo:null, updated:Date.now()})); }
+  catch (e) { msgOn('Action impossible : ' + e.message); }
+}
+
+// Met à jour quelques champs de la partie en ligne, sans toucher au reste
+async function setField(fields) {
+  const d = O.data;
+  if (!d) return;
+  try { await O.ref.set(Object.assign({}, d, fields, {updated:Date.now()})); }
+  catch (e) { msgOn('Action impossible : ' + e.message); }
+}
+
+function requestRestart() {
+  const d = O.data;
+  if (!d || !O.myColor) return;
+  setField({restart:{by:O.myColor, n:d.hist.length}});
+}
+
+function acceptRestart() {
+  const d = O.data;
+  if (!d || !d.restart || d.restart.n !== d.hist.length) return;
+  O.sel = null; O.targets = [];
+  setField({hist:[], restart:null, undo:null});
+}
+
+function onlineSquare(s) {
+  const d = O.data;
+  if (!d) return;
+  const st = replay(d.hist);
+  if (gameStatus(st).over || st.turn !== O.myColor) return;
+  const legal = legalMoves(st);
+  if (O.sel !== null && O.targets.includes(s)) {
+    const c = legal.filter(m => m.from === O.sel && m.to === s);
+    if (c.length > 1) return askPromo(c, st.turn, sendMove);
+    return sendMove(c[0]);
+  }
+  if (st.board[s] && st.board[s][0] === st.turn) {
+    O.sel = s; O.targets = legal.filter(m => m.from === s).map(m => m.to);
+  } else { O.sel = null; O.targets = []; }
+  renderOnline();
+}
+
+async function sendMove(m) {
+  const d = O.data;
+  O.sel = null; O.targets = [];
+  try {
+    await O.ref.set(Object.assign({}, d, {hist:[...d.hist, {from:m.from, to:m.to, promo:m.promo || null}], updated:Date.now()}));
+  } catch (e) { msgOn('Envoi impossible : ' + e.message); }
+}
+
+// ---------- Tutoriel ----------
+const LESSONS = [
+  {t:'Le plateau', h:`<p>Le jeu se joue sur un échiquier de 64 cases, alternativement claires et foncées.</p>
+    <p>Les colonnes sont nommées de <b>a</b> à <b>h</b>, les lignes de <b>1</b> à <b>8</b>. Chaque case a ainsi un nom, comme e4 ou g1.</p>
+    <p>Chaque joueur débute avec 16 pièces. Les Blancs jouent en premier, puis chacun joue à tour de rôle.</p>
+    <p class="small">Astuce : la case en bas à droite de chaque joueur est toujours claire.</p>`},
+  {t:'Le but du jeu', h:`<p>Le but est de <b>mater le roi adverse</b>.</p>
+    <ul>
+      <li><b>Échec</b> : votre adversaire est attaqué. Il doit immédiatement en sortir.</li>
+      <li><b>Échec et mat</b> : le roi est attaqué et ne peut plus échapper à l’attaque. La partie est gagnée.</li>
+      <li><b>Pat</b> : le joueur au trait n’a aucun coup légal mais n’est pas en échec. La partie est nulle.</li>
+    </ul>`},
+  {t:'Les pièces', h:`<p>Chaque pièce bouge différemment. Cliquez sur une pièce ci-dessous pour voir où elle peut aller depuis le centre.</p>
+    <p class="small">Valeurs indicatives : pion 1, cavalier et fou 3, tour 5, dame 9.</p>`, demo:true},
+  {t:'Règles spéciales', h:`<ul>
+      <li><b>Roque</b> : le roi se déplace de deux cases vers une tour, qui passe de l’autre côté du roi. Interdit si le roi ou la tour a déjà bougé, si le roi est en échec, ou s’il traverse une case attaquée.</li>
+      <li><b>Prise en passant</b> : juste après qu’un pion adverse avance de deux cases, votre pion placé à côté peut le capturer comme s’il n’avait avancé que d’une case.</li>
+      <li><b>Promotion</b> : un pion qui atteint la dernière ligne se transforme en dame, tour, fou ou cavalier.</li>
+    </ul>`},
+  {t:'Conseils pour débuter', h:`<ul>
+      <li>Contrôlez le centre (d4, e4, d5, e5) avec vos pions et vos cavaliers.</li>
+      <li>Sortez vos cavaliers et vos fous avant de bouger plusieurs fois la même pièce.</li>
+      <li>Roquez tôt pour mettre votre roi à l’abri.</li>
+      <li>Avant chaque coup, vérifiez qu’aucune de vos pièces ne reste sans protection.</li>
+      <li>Ne gaspillez pas la dame trop tôt : elle est précieuse.</li>
+    </ul>
+    <p>Pour vous entraîner, utilisez le bouton ci-dessous : l’aide affichera les pièces jouables.</p>`}
+];
+let lessonIdx = 0;
+
+function renderLesson() {
+  const L = LESSONS[lessonIdx];
+  $('lessonTitle').textContent = (lessonIdx + 1) + '/' + LESSONS.length + ' — ' + L.t;
+  $('lessonBody').innerHTML = L.h;
+  $('demo').classList.toggle('hidden', !L.demo);
+  $('prevL').disabled = lessonIdx === 0;
+  $('nextL').textContent = lessonIdx === LESSONS.length - 1 ? 'Recommencer' : 'Suivant ›';
+  if (L.demo && !$('pieceBtns').children.length) {
+    for (const t of 'PNBRQK') {
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.textContent = GLYPH['w' + t];
+      b.title = NAME[t] || (t === 'P' ? 'Pion' : 'Roi');
+      b.onclick = () => drawMini(t);
+      $('pieceBtns').appendChild(b);
+    }
+    drawMini('N');
+  }
+}
+
+function drawMini(t) {
+  const b = Array(64).fill('');
+  const from = t === 'P' ? sqOf('d2') : sqOf('d4');
+  b[from] = 'w' + t;
+  const st = {board:b, turn:'w', cast:{}, ep:-1};
+  const targets = pseudo(st).filter(m => m.from === from).map(m => m.to);
+  drawBoard($('mini'), b, {sel:from, targets, noLabels:true});
+  $('pieceInfo').textContent = PIECE_INFO[t];
+}
+
+// ---------- Navigation et démarrage ----------
+function show(tab) {
+  G.tab = tab;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  document.querySelectorAll('.tab').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + tab));
+  if (tab === 'ia') { renderIA(); maybeAI(); }
+  if (tab === 'online' && O.data) renderOnline();
+  if (tab === 'learn') renderLesson();
+}
+
+function syncControls() {
+  $('colorSel').value = G.color;
+  $('lvl').value = G.level;
+  $('hints').checked = G.hints;
+  updLvl();
+}
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.tab));
+$('colorSel').onchange = e => { G.color = e.target.value; newGame(); };
+$('lvl').oninput = e => { G.level = +e.target.value; updLvl(); };
+$('hints').onchange = e => { G.hints = e.target.checked; renderIA(); };
+$('newIA').onclick = newGame;
+$('undo').onclick = undo;
+$('flip').onclick = () => { G.flip = !G.flip; renderIA(); };
+$('createBtn').onclick = createRoom;
+$('undoReq').onclick = requestUndo;
+$('restartReq').onclick = requestRestart;
+$('joinBtn').onclick = () => {
+  const v = $('joinCode').value.trim().replace(/^.*#p-/, '').replace(/^p-/, '');
+  if (v) openRoom(v);
+};
+$('copyBtn').onclick = async () => {
+  try { await navigator.clipboard.writeText($('link').value); msgOn('Lien copié.'); }
+  catch (e) { $('link').select(); msgOn('Sélectionnez le lien et copiez-le.'); }
+};
+$('myName').onchange = e => {
+  O.name = e.target.value.trim() || 'Joueur';
+  // Si je suis déjà dans la partie, mon nom est mis à jour pour les deux joueurs
+  if (O.myColor && O.data) {
+    const seats = Object.assign({}, O.data.seats);
+    seats[O.myColor] = Object.assign({}, seats[O.myColor], {name:O.name});
+    setField({seats});
+  }
+};
+$('prevL').onclick = () => { lessonIdx--; renderLesson(); };
+$('nextL').onclick = () => { lessonIdx = lessonIdx === LESSONS.length - 1 ? 0 : lessonIdx + 1; renderLesson(); };
+$('practice').onclick = () => {
+  G.level = 1; G.color = 'w'; G.hints = true;
+  syncControls();
+  G.flip = false;
+  newGame();
+  show('ia');
+};
+window.addEventListener('hashchange', () => {
+  const h = location.hash.slice(1);
+  if (h.startsWith('p-') && h.slice(2) !== O.id) { show('online'); openRoom(h.slice(2)); }
+});
+
+// Sauvegarde de la partie contre l’IA lors des mises à jour de la page (uniquement dans l’aperçu Claude)
+try {
+  if (window.claude && window.claude.hot && window.claude.hot.snapshot) {
+    window.claude.hot.snapshot(() => ({G:{tab:G.tab, level:G.level, color:G.color, hints:G.hints, hist:G.hist}}));
+  }
+} catch (e) {}
+
+function start(d) {
+  if (d && d.G) {
+    G.tab = d.G.tab || 'ia'; G.level = d.G.level || 3; G.color = d.G.color || 'w';
+    G.hints = !!d.G.hints; G.hist = Array.isArray(d.G.hist) ? d.G.hist : [];
+    G.flip = G.color === 'b';
+  }
+  syncControls();
+  if (location.hash.startsWith('#p-')) { show('online'); openRoom(location.hash.slice(3)); }
+  else show(G.tab);
+}
+
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
+else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
+</script>
+</body>
+</html>

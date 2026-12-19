@@ -1,0 +1,23 @@
+rules_version = '2';
+
+// Règles de base pour la collection "games".
+// Tout le monde peut lire une partie (il suffit de connaître le code).
+// Une partie peut être créée, et mise à jour, seulement avec un historique de coups
+// de taille raisonnable. Aucune suppression n'est permise depuis le site.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /games/{gameId} {
+      allow read: if true;
+      allow create: if request.resource.data.hist is list
+                    && request.resource.data.hist.size() == 0
+                    && request.resource.data.seats is map;
+      allow update: if request.resource.data.hist is list
+                    && request.resource.data.hist.size() <= 400
+                    && request.resource.data.seats is map;
+      allow delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
