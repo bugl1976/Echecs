@@ -172,7 +172,9 @@ label{font-size:14px}
 const $ = id => document.getElementById(id);
 const FILES = 'abcdefgh';
 // Formes pleines pour les deux camps : la couleur (blanc ou noir) est donnée par le CSS
-const GLYPH = {wK:'♚',wQ:'♛',wR:'♜',wB:'♝',wN:'♞',wP:'♟',bK:'♚',bQ:'♛',bR:'♜',bB:'♝',bN:'♞',bP:'♟'};
+// \uFE0E force l’affichage en texte (et non en emoji), pour que la couleur CSS s’applique partout
+const TXT = '\uFE0E';
+const GLYPH = {wK:'♚'+TXT,wQ:'♛'+TXT,wR:'♜'+TXT,wB:'♝'+TXT,wN:'♞'+TXT,wP:'♟'+TXT,bK:'♚'+TXT,bQ:'♛'+TXT,bR:'♜'+TXT,bB:'♝'+TXT,bN:'♞'+TXT,bP:'♟'+TXT};
 const NAME = {Q:'Dame',R:'Tour',B:'Fou',N:'Cavalier'};
 const VAL = {P:100,N:320,B:330,R:500,Q:900,K:0};
 const KN = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
